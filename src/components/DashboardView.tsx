@@ -17,8 +17,7 @@ interface DashboardViewProps {
   decks: Deck[];
   words: WordWithProgress[];
   todayLog: StudyLog | null;
-  seeding: boolean;
-  onSeedStarter: () => Promise<void>;
+  onOpenPackModal: () => void;
   onStartFlashcards: (deckId?: string) => void;
   onStartQuiz: (deckId?: string) => void;
   onNavigate: (view: AppView) => void;
@@ -36,8 +35,7 @@ export function DashboardView({
   decks,
   words,
   todayLog,
-  seeding,
-  onSeedStarter,
+  onOpenPackModal,
   onStartFlashcards,
   onStartQuiz,
   onNavigate,
@@ -110,12 +108,11 @@ export function DashboardView({
             ) : (
               <button
                 type="button"
-                disabled={seeding}
-                onClick={() => void onSeedStarter()}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-900 font-bold px-5 py-3 text-sm shadow-sm transition cursor-pointer disabled:opacity-60"
+                onClick={onOpenPackModal}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-900 font-bold px-5 py-3 text-sm shadow-sm transition cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                {seeding ? 'Đang nạp dữ liệu...' : 'Nạp ngay 40 từ vựng mẫu TOPIK I'}
+                Chọn gói từ vựng (Tổng hợp / Seoul Plus / TOPIK)
               </button>
             )}
           </div>
@@ -219,12 +216,11 @@ export function DashboardView({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={seeding}
-              onClick={() => void onSeedStarter()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 transition cursor-pointer disabled:opacity-60"
+              onClick={onOpenPackModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 transition cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              {seeding ? 'Đang nạp...' : 'Nạp bộ từ mẫu TOPIK'}
+              Nạp theo giáo trình / TOPIK
             </button>
             <button
               type="button"

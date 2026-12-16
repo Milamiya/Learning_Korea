@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
+import { CurriculumPackModal } from './components/CurriculumPackModal';
 import { DashboardView } from './components/DashboardView';
 import { FlashcardView } from './components/FlashcardView';
 import { LibraryView } from './components/LibraryView';
@@ -8,14 +9,16 @@ import { Navbar } from './components/Navbar';
 import { QuizView } from './components/QuizView';
 import { SupabaseSetupScreen } from './components/SupabaseSetupScreen';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import type { ParsedImportRow } from './lib/importParser';
 import {
+  bulkCreateWords,
   createDeck,
   createWord,
   deleteDeck,
   deleteWord,
   fetchWorkspaceData,
   recordWordReview,
-  seedStarterVocabulary,
+  seedCurriculumPack,
   updateWord,
   type DeckInput,
   type WordInput,
@@ -31,7 +34,8 @@ function MainApp() {
   const [words, setWords] = useState<WordWithProgress[]>([]);
   const [todayLog, setTodayLog] = useState<StudyLog | null>(null);
   const [loadingData, setLoadingData] = useState(false);
-  const [seeding, setSeeding] = useState(false);
+  const [showPackModal, setShowPackModal] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const loadWorkspace = useCallback(async () => {
@@ -71,18 +75,45 @@ function MainApp() {
     ).length;
   }, [words]);
 
-  const handleSeedStarter = async () => {
-    if (!user || seeding) return;
-    setSeeding(true);
+  const handleImportPack = async (packId: string) => {
+    if (!user) return;
     setErrorBanner(null);
+    setStatusNotice(null);
     try {
-      await seedStarterVocabulary(user.id);
+      const result = await seedCurriculumPack(user.id, packId);
       await loadWorkspace();
+      setStatusNotice(
+        result.addedWords > 0
+          ? `Đã nạp thêm ${result.addedDecks} bộ từ (${result.addedWords} từ mới) vào tài khoản của bạn.`
+          : 'Các bộ từ trong gói này đã có sẵn trong tài khoản của bạn.'
+      );
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Lỗi khi nạp bộ từ mẫu.');
-    } finally {
-      setSeeding(false);
+      setErrorBanner(err instanceof Error ? err.message : 'Lỗi khi nạp gói từ vựng.');
     }
+  };
+
+  const handleBulkImportWords = async (options: {
+    deckId: string | null;
+    newDeckTitle: string;
+    rows: ParsedImportRow[];
+  }) => {
+    if (!user) return;
+    setErrorBanner(null);
+    setStatusNotice(null);
+    let targetDeckId = options.deckId;
+    if (!targetDeckId) {
+      const created = await createDeck(user.id, {
+        title: options.newDeckTitle,
+        title_ko: '',
+        description: 'Bộ từ nhập từ file / bảng tính',
+        level: 'Tự tạo',
+        color: 'indigo',
+      });
+      targetDeckId = created.id;
+    }
+    const inserted = await bulkCreateWords(user.id, targetDeckId, options.rows);
+    await loadWorkspace();
+    setStatusNotice(`Đã nhập thành công ${inserted} từ vựng vào kho của bạn.`);
   };
 
   const handleRateWord = async (word: WordWithProgress, rating: ReviewRating) => {
@@ -176,6 +207,19 @@ function MainApp() {
           </div>
         )}
 
+        {statusNotice && (
+          <div className="mb-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm flex items-center justify-between gap-3">
+            <span>{statusNotice}</span>
+            <button
+              type="button"
+              onClick={() => setStatusNotice(null)}
+              className="px-3 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-xs font-semibold shrink-0 cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+        )}
+
         {loadingData && words.length === 0 && decks.length === 0 ? (
           <div className="py-20 flex items-center justify-center text-stone-500 text-sm gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
@@ -188,8 +232,7 @@ function MainApp() {
                 decks={decks}
                 words={words}
                 todayLog={todayLog}
-                seeding={seeding}
-                onSeedStarter={handleSeedStarter}
+                onOpenPackModal={() => setShowPackModal(true)}
                 onStartFlashcards={(deckId) => {
                   setStudyDeckId(deckId ?? 'all');
                   setActiveView('flashcards');
@@ -224,8 +267,8 @@ function MainApp() {
               <LibraryView
                 decks={decks}
                 words={words}
-                seeding={seeding}
-                onSeedStarter={handleSeedStarter}
+                onOpenPackModal={() => setShowPackModal(true)}
+                onBulkImportWords={handleBulkImportWords}
                 onCreateDeck={handleCreateDeck}
                 onDeleteDeck={handleDeleteDeck}
                 onCreateWord={handleCreateWord}
@@ -236,6 +279,14 @@ function MainApp() {
           </>
         )}
       </main>
+
+      {showPackModal && (
+        <CurriculumPackModal
+          decks={decks}
+          onClose={() => setShowPackModal(false)}
+          onImportPack={handleImportPack}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
+  FileSpreadsheet,
   FolderPlus,
   Pencil,
   Plus,
@@ -9,15 +10,21 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import type { ParsedImportRow } from '../lib/importParser';
 import { speakKorean } from '../lib/tts';
 import type { DeckInput, WordInput } from '../services/vocabService';
 import type { Deck, DeckColor, WordStatus, WordWithProgress } from '../types/vocab';
+import { ImportWordsModal } from './ImportWordsModal';
 
 interface LibraryViewProps {
   decks: Deck[];
   words: WordWithProgress[];
-  seeding: boolean;
-  onSeedStarter: () => Promise<void>;
+  onOpenPackModal: () => void;
+  onBulkImportWords: (options: {
+    deckId: string | null;
+    newDeckTitle: string;
+    rows: ParsedImportRow[];
+  }) => Promise<void>;
   onCreateDeck: (input: DeckInput) => Promise<void>;
   onDeleteDeck: (deckId: string) => Promise<void>;
   onCreateWord: (input: WordInput) => Promise<void>;
@@ -46,8 +53,8 @@ const EMPTY_WORD_FORM: WordInput = {
 export function LibraryView({
   decks,
   words,
-  seeding,
-  onSeedStarter,
+  onOpenPackModal,
+  onBulkImportWords,
   onCreateDeck,
   onDeleteDeck,
   onCreateWord,
@@ -57,6 +64,7 @@ export function LibraryView({
   const [search, setSearch] = useState('');
   const [deckFilter, setDeckFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | WordStatus>('all');
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const [showDeckModal, setShowDeckModal] = useState(false);
   const [deckTitle, setDeckTitle] = useState('');
@@ -174,12 +182,19 @@ export function LibraryView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={seeding}
-            onClick={() => void onSeedStarter()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 cursor-pointer disabled:opacity-60"
+            onClick={onOpenPackModal}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            {seeding ? 'Đang nạp...' : 'Nạp từ mẫu'}
+            Nạp theo giáo trình
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            Nhập từ Excel / CSV
           </button>
           <button
             type="button"
@@ -619,6 +634,15 @@ export function LibraryView({
             </form>
           </div>
         </div>
+      )}
+
+      {showImportModal && (
+        <ImportWordsModal
+          decks={decks}
+          defaultDeckId={deckFilter}
+          onClose={() => setShowImportModal(false)}
+          onImport={onBulkImportWords}
+        />
       )}
     </div>
   );

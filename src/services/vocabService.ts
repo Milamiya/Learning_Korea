@@ -1,4 +1,4 @@
-import { STARTER_DECKS } from '../data/starterDecks';
+import { CURRICULUM_PACKS } from '../data/curriculumPacks';
 import { calculateNextSrs } from '../lib/srs';
 import { supabase } from '../lib/supabase';
 import type {
@@ -73,8 +73,17 @@ export async function fetchWorkspaceData(userId: string): Promise<WorkspaceData>
   };
 }
 
-export async function seedStarterVocabulary(userId: string): Promise<number> {
+export interface SeedResult {
+  addedDecks: number;
+  addedWords: number;
+}
+
+export async function seedCurriculumPack(userId: string, packId: string): Promise<SeedResult> {
   const client = requireClient();
+  const pack = CURRICULUM_PACKS.find((p) => p.id === packId);
+  if (!pack) {
+    throw new Error('Không tìm thấy gói từ vựng đã chọn.');
+  }
 
   const { data: existingDecks, error: deckErr } = await client
     .from('decks')
@@ -84,9 +93,10 @@ export async function seedStarterVocabulary(userId: string): Promise<number> {
   if (deckErr) throw new Error(deckErr.message);
 
   const existingTitles = new Set((existingDecks ?? []).map((d) => d.title.trim().toLowerCase()));
-  let addedWordsCount = 0;
+  let addedDecks = 0;
+  let addedWords = 0;
 
-  for (const seedDeck of STARTER_DECKS) {
+  for (const seedDeck of pack.decks) {
     if (existingTitles.has(seedDeck.title.trim().toLowerCase())) {
       continue;
     }
@@ -123,10 +133,16 @@ export async function seedStarterVocabulary(userId: string): Promise<number> {
 
     const { error: wordsErr } = await client.from('words').insert(wordRows);
     if (wordsErr) throw new Error(wordsErr.message);
-    addedWordsCount += wordRows.length;
+    addedDecks += 1;
+    addedWords += wordRows.length;
   }
 
-  return addedWordsCount;
+  return { addedDecks, addedWords };
+}
+
+export async function seedStarterVocabulary(userId: string): Promise<number> {
+  const result = await seedCurriculumPack(userId, 'starter');
+  return result.addedWords;
 }
 
 export interface DeckInput {
@@ -175,6 +191,32 @@ export async function createWord(userId: string, input: WordInput): Promise<Word
     .single();
   if (error || !data) throw new Error(error?.message ?? 'Không thể thêm từ vựng.');
   return data as Word;
+}
+
+export async function bulkCreateWords(
+  userId: string,
+  deckId: string,
+  rows: Array<Omit<WordInput, 'deck_id'>>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const client = requireClient();
+
+  const payload = rows.map((row) => ({
+    user_id: userId,
+    deck_id: deckId,
+    hangul: row.hangul,
+    hanja: row.hanja,
+    romanization: row.romanization,
+    meaning_vi: row.meaning_vi,
+    part_of_speech: row.part_of_speech,
+    example_ko: row.example_ko,
+    example_vi: row.example_vi,
+    notes: row.notes,
+  }));
+
+  const { error } = await client.from('words').insert(payload);
+  if (error) throw new Error(error.message);
+  return payload.length;
 }
 
 export async function updateWord(wordId: string, input: Partial<WordInput>): Promise<Word> {
