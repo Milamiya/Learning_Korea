@@ -4,11 +4,13 @@ import { AuthScreen } from './components/AuthScreen';
 import { CurriculumPackModal } from './components/CurriculumPackModal';
 import { DashboardView } from './components/DashboardView';
 import { FlashcardView } from './components/FlashcardView';
+import { HanjaMindmapView } from './components/HanjaMindmapView';
 import { LibraryView } from './components/LibraryView';
 import { Navbar } from './components/Navbar';
 import { QuizView } from './components/QuizView';
 import { SupabaseSetupScreen } from './components/SupabaseSetupScreen';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import type { HanjaRootMap } from './data/hanjaMindmaps';
 import type { ParsedImportRow } from './lib/importParser';
 import {
   bulkCreateWords,
@@ -114,6 +116,37 @@ function MainApp() {
     const inserted = await bulkCreateWords(user.id, targetDeckId, options.rows);
     await loadWorkspace();
     setStatusNotice(`Đã nhập thành công ${inserted} từ vựng vào kho của bạn.`);
+  };
+
+  const handleSaveMindmapDeck = async (rootMap: HanjaRootMap) => {
+    if (!user) return;
+    setErrorBanner(null);
+    setStatusNotice(null);
+    const title = `Sơ đồ Hán-Hàn · ${rootMap.rootHangul} (${rootMap.hanViet})`;
+    const createdDeck = await createDeck(user.id, {
+      title,
+      title_ko: `${rootMap.rootHangul} (${rootMap.rootHanja})`,
+      description: rootMap.description,
+      level: 'Hán-Hàn',
+      color: rootMap.color,
+    });
+    const rows: ParsedImportRow[] = rootMap.compounds.map((c) => ({
+      hangul: c.word,
+      hanja: c.hanja,
+      romanization: c.romanization,
+      meaning_vi: c.meaningVi,
+      part_of_speech: c.partOfSpeech,
+      example_ko: c.exampleKo,
+      example_vi: c.exampleVi,
+      notes: `Hán-Việt: ${c.hanViet} (${
+        c.position === 'prefix'
+          ? `${rootMap.rootHangul} + ${c.partnerHangul}`
+          : `${c.partnerHangul} + ${rootMap.rootHangul}`
+      })`,
+    }));
+    const inserted = await bulkCreateWords(user.id, createdDeck.id, rows);
+    await loadWorkspace();
+    setStatusNotice(`Đã lưu bộ "${title}" (${inserted} từ) vào Supabase để ôn Flashcard.`);
   };
 
   const handleRateWord = async (word: WordWithProgress, rating: ReviewRating) => {
@@ -261,6 +294,10 @@ function MainApp() {
                 initialDeckId={studyDeckId}
                 onRateWord={handleRateWord}
               />
+            )}
+
+            {activeView === 'hanja-map' && (
+              <HanjaMindmapView decks={decks} onSaveMindmapDeck={handleSaveMindmapDeck} />
             )}
 
             {activeView === 'library' && (

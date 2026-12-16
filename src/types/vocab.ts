@@ -68,4 +68,4 @@ export interface WordWithProgress extends Word {
 
 export type ReviewRating = 'again' | 'hard' | 'good' | 'easy';
 
-export type AppView = 'dashboard' | 'flashcards' | 'quiz' | 'library' | 'guide';
+export type AppView = 'dashboard' | 'flashcards' | 'quiz' | 'hanja-map' | 'library' | 'guide';

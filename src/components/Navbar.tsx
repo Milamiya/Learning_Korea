@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Flame,
+  GitFork,
   GraduationCap,
   Layers,
   LayoutDashboard,
@@ -21,6 +22,7 @@ const NAV_ITEMS: Array<{ id: AppView; label: string; icon: typeof LayoutDashboar
   { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
   { id: 'flashcards', label: 'Flashcards', icon: Layers },
   { id: 'quiz', label: 'Quiz & Luyện gõ', icon: GraduationCap },
+  { id: 'hanja-map', label: 'Sơ đồ Hán-Hàn', icon: GitFork },
   { id: 'library', label: 'Kho từ vựng', icon: Library },
 ];
 
