@@ -4,7 +4,9 @@ import {
   BookmarkPlus,
   CheckCircle2,
   GitFork,
+  Link2,
   Puzzle,
+  Search,
   Sparkles,
   Volume2,
 } from 'lucide-react';
@@ -59,6 +61,7 @@ const COLOR_STYLES: Record<
 
 export function HanjaMindmapView({ decks, onSaveMindmapDeck }: HanjaMindmapViewProps) {
   const [selectedRootId, setSelectedRootId] = useState<string>(HANJA_ROOT_MAPS[0].id);
+  const [rootSearch, setRootSearch] = useState('');
   const [selectedNode, setSelectedNode] = useState<HanjaCompoundNode>(
     HANJA_ROOT_MAPS[0].compounds[0]
   );
@@ -68,10 +71,37 @@ export function HanjaMindmapView({ decks, onSaveMindmapDeck }: HanjaMindmapViewP
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizIndex, setQuizIndex] = useState(0);
   const [pickedWord, setPickedWord] = useState<string | null>(null);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizAnswered, setQuizAnswered] = useState(0);
+
+  const filteredRoots = useMemo(() => {
+    const q = rootSearch.trim().toLowerCase();
+    if (!q) return HANJA_ROOT_MAPS;
+    return HANJA_ROOT_MAPS.filter(
+      (r) =>
+        r.rootHangul.toLowerCase().includes(q) ||
+        r.hanViet.toLowerCase().includes(q) ||
+        r.rootMeaning.toLowerCase().includes(q) ||
+        r.compounds.some(
+          (c) => c.word.toLowerCase().includes(q) || c.meaningVi.toLowerCase().includes(q)
+        )
+    );
+  }, [rootSearch]);
 
   const rootMap = useMemo(
     () => HANJA_ROOT_MAPS.find((r) => r.id === selectedRootId) ?? HANJA_ROOT_MAPS[0],
     [selectedRootId]
+  );
+
+  const linkedPartnerRoot = useMemo(
+    () =>
+      HANJA_ROOT_MAPS.find(
+        (r) =>
+          r.id !== rootMap.id &&
+          r.rootHangul === selectedNode.partnerHangul &&
+          r.rootHanja === selectedNode.partnerHanja
+      ) ?? null,
+    [rootMap.id, selectedNode]
   );
 
   const styles = COLOR_STYLES[rootMap.color];
@@ -89,6 +119,8 @@ export function HanjaMindmapView({ decks, onSaveMindmapDeck }: HanjaMindmapViewP
     setSelectedNode(rootMap.compounds[0]);
     setQuizIndex(0);
     setPickedWord(null);
+    setQuizScore(0);
+    setQuizAnswered(0);
   }, [rootMap]);
 
   const deckTitleForRoot = `Sơ đồ Hán-Hàn · ${rootMap.rootHangul} (${rootMap.hanViet})`;
@@ -171,28 +203,44 @@ export function HanjaMindmapView({ decks, onSaveMindmapDeck }: HanjaMindmapViewP
           </div>
         </div>
 
-        {/* Thanh chọn gốc Hán-Hàn */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {HANJA_ROOT_MAPS.map((item) => {
-            const active = item.id === rootMap.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSelectedRootId(item.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
-                  active
-                    ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
-                    : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
-                }`}
-              >
-                <span className="font-korean text-base font-bold">{item.rootHangul}</span>
-                <span>
-                  {item.rootHanja} · {item.hanViet}
-                </span>
-              </button>
-            );
-          })}
+        {/* Tìm kiếm & Thanh chọn gốc Hán-Hàn */}
+        <div className="space-y-3 pt-1">
+          <div className="relative max-w-sm">
+            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={rootSearch}
+              onChange={(e) => setRootSearch(e.target.value)}
+              placeholder="Tìm gốc (학, HỌC...) hoặc nghĩa từ..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {filteredRoots.map((item) => {
+              const active = item.id === rootMap.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedRootId(item.id)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                      : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                  }`}
+                >
+                  <span className="font-korean text-base font-bold">{item.rootHangul}</span>
+                  <span>
+                    {item.rootHanja} · {item.hanViet}
+                  </span>
+                </button>
+              );
+            })}
+            {filteredRoots.length === 0 && (
+              <span className="text-xs text-stone-400">Không tìm thấy gốc Hán-Hàn phù hợp.</span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -207,7 +255,8 @@ export function HanjaMindmapView({ decks, onSaveMindmapDeck }: HanjaMindmapViewP
               </span>
             </div>
             <span className="text-xs text-amber-700 font-medium">
-              Câu {(quizIndex % rootMap.compounds.length) + 1}/{rootMap.compounds.length}
+              Đúng {quizScore}/{quizAnswered} · Câu {(quizIndex % rootMap.compounds.length) + 1}/
+              {rootMap.compounds.length}
             </span>
           </div>
 
@@ -236,6 +285,10 @@ export function HanjaMindmapView({ decks, onSaveMindmapDeck }: HanjaMindmapViewP
                     disabled={Boolean(pickedWord)}
                     onClick={() => {
                       setPickedWord(choice.word);
+                      setQuizAnswered((n) => n + 1);
+                      if (choice.word === quizTarget.word) {
+                        setQuizScore((s) => s + 1);
+                      }
                       speakKorean(choice.word);
                     }}
                     className={`rounded-xl border p-3 text-center transition cursor-pointer ${cls}`}
@@ -400,14 +453,26 @@ export function HanjaMindmapView({ decks, onSaveMindmapDeck }: HanjaMindmapViewP
             </span>
             <span className="text-xs text-stone-500">{selectedNode.partOfSpeech}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => speakKorean(selectedNode.word, 0.9)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4" />
-            Nghe từ "{selectedNode.word}"
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {linkedPartnerRoot && (
+              <button
+                type="button"
+                onClick={() => setSelectedRootId(linkedPartnerRoot.id)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold cursor-pointer"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                Nhảy sang sơ đồ {linkedPartnerRoot.rootHangul} ({linkedPartnerRoot.hanViet})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => speakKorean(selectedNode.word, 0.9)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4" />
+              Nghe từ "{selectedNode.word}"
+            </button>
+          </div>
         </div>
 
         {/* Công thức từng mảnh ghép */}
